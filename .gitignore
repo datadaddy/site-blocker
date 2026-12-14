@@ -1,0 +1,4 @@
+*.zip
+shots/
+results.json
+__pycache__/

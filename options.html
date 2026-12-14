@@ -1,0 +1,29 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Site Blocker – Settings</title>
+<link rel="stylesheet" href="styles.css">
+<style> main{max-width:640px;margin:32px auto;padding:0 16px;} </style></head>
+<body><main>
+  <h1>Site Blocker</h1>
+  <p class="muted">Add a site, then choose to block it always or only at certain times. Subdomains are included.</p>
+
+  <section class="card">
+    <h2>Add a site</h2>
+    <input id="domain" type="text" placeholder="e.g. youtube.com">
+    <div class="row">
+      <label><input type="radio" name="mode" value="always" checked> Always</label>
+      <label><input type="radio" name="mode" value="scheduled"> On a schedule</label>
+    </div>
+    <div id="sched" hidden>
+      <div class="row days" id="days"></div>
+      <div class="row">From <input id="start" type="time" value="09:00"> to <input id="end" type="time" value="17:00">
+        <span class="muted">(end before start = overnight)</span></div>
+    </div>
+    <div class="row"><button id="add" class="primary">Add</button> <span id="err" class="err"></span></div>
+  </section>
+
+  <section class="card">
+    <h2>Your list</h2>
+    <div id="list"></div>
+  </section>
+</main>
+<script type="module" src="options.js"></script></body></html>
