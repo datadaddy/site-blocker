@@ -1,43 +1,31 @@
-// Shared schedule logic. A site looks like:
-// { id, domain, enabled, always, days: [0..6] (0=Sun), start: "HH:MM", end: "HH:MM" }
+// Site: { id, domain, enabled, always, days: [0..6] (0=Sun), start: "HH:MM", end: "HH:MM" }
 
 export const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+// "https://www.Example.com/path" -> "example.com"; null if not a domain.
 export function normalizeDomain(input) {
-  let s = String(input || "").trim().toLowerCase();
-  s = s.replace(/^[a-z]+:\/\//, "").split(/[/?#]/)[0].split(":")[0].replace(/^www\./, "");
+  const s = input.trim().toLowerCase().replace(/^[a-z]+:\/\//, "").split(/[/?#:]/)[0].replace(/^www\./, "");
   return /^([a-z0-9-]+\.)+[a-z]{2,}$/.test(s) ? s : null;
 }
 
-const toMin = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
+const toMin = (hhmm) => { const [h, m] = hhmm.split(":"); return h * 60 + +m; };
 
 export function isActive(site, now = new Date()) {
   if (!site.enabled) return false;
   if (site.always) return true;
-  const day = now.getDay();
-  const m = now.getHours() * 60 + now.getMinutes();
+  const day = now.getDay(), m = now.getHours() * 60 + now.getMinutes();
   const s = toMin(site.start), e = toMin(site.end);
-  const days = site.days || [];
-  if (s === e) return days.includes(day);                       // whole day
-  if (s < e) return days.includes(day) && m >= s && m < e;      // same-day window
-  // overnight window, e.g. 22:00-06:00 started on a selected day
-  return (days.includes(day) && m >= s) || (days.includes((day + 6) % 7) && m < e);
+  if (s < e) return site.days.includes(day) && m >= s && m < e;
+  // Overnight (or 24h if start == end): starts on a selected day, ends the next day.
+  return (site.days.includes(day) && m >= s) || (site.days.includes((day + 6) % 7) && m < e);
 }
 
-export function hostMatches(host, domain) {
-  host = host.replace(/^www\./, "");
-  return host === domain || host.endsWith("." + domain);
-}
-
-// Next time (Date) this domain is no longer blocked by any entry, or null if never.
+// First minute when no entry for this domain is active; null if not within a week.
 export function nextUnblock(sites, domain, now = new Date()) {
-  const relevant = sites.filter((s) => s.domain === domain);
-  if (relevant.some((s) => s.enabled && s.always)) return null;
+  const own = sites.filter((s) => s.domain === domain);
   const t = new Date(now); t.setSeconds(0, 0);
-  for (let i = 0; i < 7 * 24 * 60 + 1; i++) {
-    if (!relevant.some((s) => isActive(s, t))) return t;
-    t.setMinutes(t.getMinutes() + 1);
-  }
+  for (let i = 0; i < 7 * 24 * 60; i++, t.setMinutes(t.getMinutes() + 1))
+    if (!own.some((s) => isActive(s, t))) return t;
   return null;
 }
 

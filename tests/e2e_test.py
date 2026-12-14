@@ -24,13 +24,13 @@ async def main():
 
         # 1. Add a site through the real settings UI
         opt = await ctx.new_page(); await opt.goto(base + "/options.html")
-        await opt.fill("#domain", "https://www.blocked.test/some/path"); await opt.click("#add")
+        await opt.fill("input[name=domain]", "https://www.blocked.test/some/path"); await opt.click("#add button")
         await opt.wait_for_selector(".site .domain")
         stored = await sw.evaluate("chrome.storage.sync.get('sites').then(r=>r.sites)")
         check("Settings UI saves site, cleaning URL to bare domain", stored[0]["domain"] == "blocked.test", stored[0]["domain"])
-        await opt.fill("#domain", "not a site"); await opt.click("#add")
+        await opt.fill("input[name=domain]", "not a site"); await opt.click("#add button")
         check("Invalid entry is rejected", "valid domain" in await opt.text_content("#err"))
-        await opt.fill("#domain", "")
+        await opt.fill("input[name=domain]", "")
         await asyncio.sleep(1)
         rules = await sw.evaluate("chrome.declarativeNetRequest.getDynamicRules()")
         check("Blocking rule installed in Chrome", len(rules) == 1 and "blocked.test" in rules[0]["condition"]["urlFilter"], rules[0]["condition"]["urlFilter"] if rules else "none")
@@ -70,7 +70,7 @@ async def main():
         pop = await ctx.new_page(); await pop.set_viewport_size({"width": 310, "height": 300})
         await pop.goto(base + "/popup.html"); await asyncio.sleep(0.5)
         st = await pop.text_content("#status")
-        check("Popup shows live count", "1 of 2 sites blocked right now" in st, st)
+        check("Popup shows live count", "1 of 2 site(s) blocked right now" in st, st)
         await pop.screenshot(path="shots/4_popup.png")
 
         # 6. Scheduled block: real-time transition (window opens next minute, lasts 1 minute)

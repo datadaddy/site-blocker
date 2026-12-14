@@ -3,12 +3,12 @@
   "name": "Site Blocker",
   "version": "1.0.0",
   "description": "Block websites from your list, always or on a schedule.",
-  "permissions": ["storage", "declarativeNetRequest", "alarms", "tabs"],
+  "permissions": ["storage", "declarativeNetRequest", "alarms"],
   "host_permissions": ["<all_urls>"],
   "background": { "service_worker": "background.js", "type": "module" },
   "action": { "default_popup": "popup.html", "default_title": "Site Blocker" },
   "options_page": "options.html",
   "web_accessible_resources": [
-    { "resources": ["blocked.html", "blocked.js", "schedule.js", "styles.css"], "matches": ["<all_urls>"] }
+    { "resources": ["blocked.html"], "matches": ["<all_urls>"] }
   ]
 }

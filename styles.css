@@ -1,4 +1,4 @@
-:root { --bg:#f7f7f8; --card:#fff; --ink:#1d1d1f; --muted:#6b6b72; --line:#e4e4e8; --accent:#c2410c; --ok:#15803d; }
+:root { --bg:#f7f7f8; --card:#fff; --ink:#1d1d1f; --muted:#6b6b72; --line:#e4e4e8; --accent:#c2410c; }
 * { box-sizing: border-box; }
 body { margin:0; font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:var(--ink); background:var(--bg); }
 h1 { font-size:20px; margin:0 0 4px; } h2 { font-size:15px; margin:0 0 12px; }
