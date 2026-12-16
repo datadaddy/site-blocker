@@ -6,14 +6,17 @@ const sync = () => (chain = chain.then(applyRules).catch(console.error));
 
 async function applyRules() {
   const { sites = [] } = await chrome.storage.sync.get("sites");
-  const domains = [...new Set(sites.filter((s) => isActive(s)).map((s) => s.domain))];
+  const { snoozes = {} } = await chrome.storage.local.get("snoozes"); // { domain: unblockedUntilMs }
+  const domains = [...new Set(sites.filter((s) => isActive(s)).map((s) => s.domain))]
+    .filter((d) => !(snoozes[d] > Date.now()));
 
   await chrome.declarativeNetRequest.updateDynamicRules({
     removeRuleIds: (await chrome.declarativeNetRequest.getDynamicRules()).map((r) => r.id),
     addRules: domains.map((d, i) => ({
       id: i + 1,
-      action: { type: "redirect", redirect: { extensionPath: `/blocked.html?d=${d}` } },
-      condition: { urlFilter: `||${d}^`, resourceTypes: ["main_frame"] },
+      // Whole-URL regex so \0 carries the original URL to the block page (for "unblock briefly").
+      action: { type: "redirect", redirect: { regexSubstitution: chrome.runtime.getURL(`blocked.html?d=${d}#\\0`) } },
+      condition: { regexFilter: `^https?://([^/?#]*\\.)?${d.replaceAll(".", "\\.")}([:/?#].*)?$`, resourceTypes: ["main_frame"] },
     })),
   });
 
@@ -29,3 +32,13 @@ chrome.runtime.onInstalled.addListener(init);
 chrome.runtime.onStartup.addListener(init);
 chrome.alarms.onAlarm.addListener(sync);
 chrome.storage.onChanged.addListener(sync);
+
+// Block page asks to unblock a domain for 1-5 minutes; reply once the rule is gone so it can navigate.
+chrome.runtime.onMessage.addListener(({ snooze, minutes }, _sender, reply) => {
+  const until = Date.now() + Math.min(Math.max(minutes, 1), 5) * 60000;
+  chrome.storage.local.get("snoozes")
+    .then(({ snoozes = {} }) => chrome.storage.local.set({ snoozes: { ...snoozes, [snooze]: until } }))
+    .then(() => { chrome.alarms.create(`snooze-${snooze}`, { when: until }); return sync(); })
+    .then(() => reply());
+  return true; // keep the channel open for the async reply
+});

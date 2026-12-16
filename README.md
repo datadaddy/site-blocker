@@ -10,11 +10,11 @@ A Chrome extension (Manifest V3) that blocks the sites on your list, either alwa
 ## How it works
 - `background.js` turns the active sites into `declarativeNetRequest` redirect rules. It does this every minute and whenever the list changes. Tabs already open on a newly blocked site are sent to the block page.
 - `schedule.js` holds the shared schedule and domain logic.
-- `options.*` is the settings page, `popup.*` is the toolbar popup, and `blocked.*` is the block page.
+- `options.*` is the settings page, `popup.*` is the toolbar popup, and `blocked.*` is the block page. The block page can unblock a site for 1–5 minutes and then return you to the page you were opening; the block comes back by itself.
 - Blocking includes subdomains. Timing is accurate to about one minute.
 
 ## Tests
-`tests/e2e_test.py` loads the extension in Chrome for Testing with Playwright and runs 18 end-to-end checks. One of them waits for a real scheduled window, so the run takes about 3 minutes.
+`tests/e2e_test.py` loads the extension in Chrome for Testing with Playwright and runs 22 end-to-end checks. One of them waits for a real scheduled window, so the run takes about 4 minutes.
 
     pip install playwright
     CHROME=/path/to/chrome-for-testing python3 tests/e2e_test.py

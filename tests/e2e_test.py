@@ -33,7 +33,7 @@ async def main():
         await opt.fill("input[name=domain]", "")
         await asyncio.sleep(1)
         rules = await sw.evaluate("chrome.declarativeNetRequest.getDynamicRules()")
-        check("Blocking rule installed in Chrome", len(rules) == 1 and "blocked.test" in rules[0]["condition"]["urlFilter"], rules[0]["condition"]["urlFilter"] if rules else "none")
+        check("Blocking rule installed in Chrome", len(rules) == 1 and "blocked" in rules[0]["condition"]["regexFilter"], rules[0]["condition"]["regexFilter"] if rules else "none")
         await opt.screenshot(path="shots/1_settings.png")
 
         # 2. Navigation tests
@@ -56,7 +56,7 @@ async def main():
         o = await ctx.new_page(); await o.goto("http://allowed.test:8099/")
         await sw.evaluate("""chrome.storage.sync.get('sites').then(r=>chrome.storage.sync.set({sites:[...r.sites,
             {id:'a',domain:'allowed.test',enabled:true,always:true,days:[],start:'09:00',end:'17:00'}]}))""")
-        await o.wait_for_url(base + "/blocked.html*", timeout=5000)
+        await o.wait_for_url(base + "/blocked.html**", timeout=5000)
         check("Already-open tab redirected immediately when site added", await is_blocked(o))
 
         # 4. Disable toggle unblocks
@@ -73,6 +73,21 @@ async def main():
         check("Popup shows live count", "1 of 2 site(s) blocked right now" in st, st)
         await pop.screenshot(path="shots/4_popup.png")
 
+        # 5b. Unblock for 1 minute from the block page, then re-block automatically
+        sn = await ctx.new_page(); await sn.goto("http://blocked.test:8099/some/page?x=1")
+        check("Block page receives the original URL", await is_blocked(sn) and sn.url.endswith("#http://blocked.test:8099/some/page?x=1"))
+        await sn.click("#snooze button:text-is('1')")
+        await sn.wait_for_url("http://blocked.test:8099/some/page?x=1", timeout=5000)
+        check("Unblock for 1 min returns to the exact page", sn.url == "http://blocked.test:8099/some/page?x=1" and not await is_blocked(sn), sn.url)
+        t0 = time.time()
+        await sn.wait_for_url(base + "/blocked.html**", timeout=100000)
+        check("Site re-blocks itself when the minute is up", True, f"re-blocked after {time.time() - t0:.0f}s")
+        evil = await ctx.new_page(); await evil.goto(base + "/blocked.html?d=blocked.test#https://evil.test:8099/")
+        async with evil.expect_request(lambda r: r.is_navigation_request()) as nav:
+            await evil.click("#snooze button:text-is('1')")
+        went = (await nav.value).url
+        check("Block page refuses to redirect to a different site", "evil.test" not in went, f"went to {went}")
+
         # 6. Scheduled block: real-time transition (window opens next minute, lasts 1 minute)
         now = datetime.datetime.now()
         s = (now + datetime.timedelta(minutes=1)).replace(second=0, microsecond=0)
@@ -82,7 +97,7 @@ async def main():
             {{id:'s',domain:'sched.test',enabled:true,always:false,days:[{dow}],start:'{s:%H:%M}',end:'{e:%H:%M}'}}]}}))""")
         st_tab = await ctx.new_page(); await st_tab.goto("http://sched.test:8099/")
         check(f"Scheduled site loads before its window ({s:%H:%M}-{e:%H:%M}, now {now:%H:%M:%S})", not await is_blocked(st_tab))
-        await st_tab.wait_for_url(base + "/blocked.html*", timeout=150000)
+        await st_tab.wait_for_url(base + "/blocked.html**", timeout=150000)
         hit = datetime.datetime.now()
         check("Open tab gets blocked when window starts, with no user action", True, f"blocked at {hit:%H:%M:%S}, {(hit-s).total_seconds():.0f}s after start")
         w = await st_tab.text_content("#when")
@@ -95,7 +110,7 @@ async def main():
         deadline = time.time() + 150
         while time.time() < deadline:
             rules = await sw.evaluate("chrome.declarativeNetRequest.getDynamicRules()")
-            if not any("sched.test" in r["condition"]["urlFilter"] for r in rules): break
+            if not any("sched" in r["condition"]["regexFilter"] for r in rules): break
             await asyncio.sleep(3)
         done = datetime.datetime.now()
         await st_tab.goto("http://sched.test:8099/")
